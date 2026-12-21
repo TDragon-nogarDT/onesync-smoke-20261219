@@ -1,36 +1,22 @@
 <!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>OneDrive 暗号化ファイル検証（合成データ専用）</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>自動ダウンロード検証｜家計管理</title>
 <style>
-body{font:16px/1.6 system-ui,sans-serif;margin:auto;padding:24px;max-width:660px;color:#17243a;background:#f7f9fc}
-h1{font-size:24px} section{background:white;border:1px solid #dce3ed;border-radius:12px;padding:18px;margin:16px 0} button,input{font:inherit} button{padding:12px 16px;background:#184b92;color:white;border:0;border-radius:8px;margin:6px 0} button:disabled{opacity:.45} output{display:block;overflow-wrap:anywhere} small{display:block} code{overflow-wrap:anywhere}
-</style>
-</head>
-<body>
-<h1>OneDrive 暗号化ファイル検証</h1>
-<p>合成データ専用。家計データ、Firebase、Microsoft認証情報にはアクセスしません。タブを閉じると検証用の鍵が失われます。</p>
-<section>
-<h2>1. 暗号化ファイルを作る</h2>
-<button id="prepare">検証ファイルを生成</button>
-<output id="summary" aria-live="polite"></output>
-<button id="folder" disabled>専用フォルダに直接保存</button>
-<button id="download" disabled>ダウンロード（代替手段）</button>
-<output id="handoff" aria-live="polite"></output>
-</section>
-<section>
-<h2>2. OneDriveで同期を確認する</h2>
-<p>直接保存の場合は移動不要です。ダウンロードの場合は生成ファイルを端末の OneSyncFiles に移動し、OneSync の自動同期を待ちます。OneDrive から同じファイルを別途ダウンロードしてください。このページを閉じないでください。</p>
-</section>
-<section>
-<h2>3. OneDriveから取得したファイルを照合</h2>
-<label for="restore">生成時と同じ名前の .tkb ファイル</label>
-<input id="restore" type="file" accept=".tkb,application/octet-stream" disabled>
-<output id="result" aria-live="polite"></output>
-<small>照合は暗号化ファイルの一致と復号内容を確認します。ファイルの取得元そのものはブラウザでは証明できません。</small>
-</section>
-<script type="module" src="./ci/check-browser-mobile-folder.mjs"></script>
-</body></html>
+:root{color-scheme:light dark;--card:#fff;--bg:#edf2f9;--text:#17243a;--line:#d2dce9;--accent:#28558b}
+@media(prefers-color-scheme:dark){:root{--card:#141e30;--bg:#0c1422;--text:#ebf0fa;--line:#39475c;--accent:#406a9d}}
+*{box-sizing:border-box}body{font:16px/1.65 system-ui,sans-serif;color:var(--text);background:var(--bg);margin:0}main{max-width:640px;margin:auto;padding:20px}h1{font-size:24px;line-height:1.35;margin:12px 0}h2{font-size:18px;margin:0 0 10px}p{margin:8px 0 12px}section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}button,input,select{font:inherit;max-width:100%}button{width:100%;padding:12px;border:0;border-radius:9px;color:#fff;background:var(--accent);font-weight:700;margin:6px 0}button:disabled{opacity:.5}button.secondary{background:none;border:1px solid var(--line);color:var(--text)}output{display:block;overflow-wrap:anywhere;margin:8px 0}small{font-size:13px}select,input{width:100%;padding:8px}header{background:#9a3412;color:#fff;padding:10px 20px;text-align:center;font-weight:700}
+</style></head><body><header>架空データ専用｜DOWNLOAD-SMOKE-RC1</header><main>
+<h1>自動ダウンロード検証</h1>
+<p>フォルダへのアクセス許可なしで、暗号化ファイルを保存できるか確認します。家計データ・OneDrive設定にはアクセスしません。</p>
+<section><h2>1. 試験を有効にする</h2><output id="enabled" aria-live="polite">読み込み中…</output>
+<button id="arm" disabled>試験を有効にして再読み込み</button><button class="secondary" id="stop" disabled>試験を停止</button>
+<p><small>有効化後、このページを開いた日に1回だけ、架空ファイルのダウンロードを試みます。同じ日は再試行しません。</small></p></section>
+<section><h2>2. ダウンロードの状態</h2><output id="state" aria-live="polite">未実行</output><output id="detail"></output>
+<p><small>ダウンロード要求は保存成功とは異なります。Chromeのダウンロード一覧でファイルが存在するか確認してください。</small></p></section>
+<section><h2>3. 保存ファイルの照合</h2><label for="day">試験日（日本時間）</label><select id="day" disabled></select><output id="expected"></output>
+<label for="file">同じ名前の検証ファイルのみ選択</label><input type="file" id="file" accept=".tkb" disabled><output id="result" aria-live="polite"></output>
+<small>ファイルは端末内でのみ検証します。実際の家計データの復元や送信は行いません。</small></section>
+<p><small>今回は端末への保存のみを検証します。OneSyncの同期対象フォルダやフィルタは変更しないでください。</small></p>
+</main><script type="module" src="./page.mjs"></script></body></html>

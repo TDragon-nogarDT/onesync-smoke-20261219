@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {dayOf,makeTrial,runTrial,verifyTrial,TEST_PREFIX} from './download-core.mjs';
+const today=Date.parse('2026-12-21T14:59:59Z'),tomorrow=today+1000;
+assert.equal(dayOf(today),'2026-12-21');assert.equal(dayOf(tomorrow),'2026-12-22');
+const {ticket,bytes}=await makeTrial(today);
+assert.ok(ticket.name.startsWith(TEST_PREFIX));assert.ok(!ticket.name.startsWith('tk-kakeibo-'));assert.ok(ticket.size<10_000_000);
+assert.equal(ticket.key.extractable,false);
+const file=new File([bytes],ticket.name);
+assert.equal(await verifyTrial(ticket,file),true);
+const bad=bytes.slice();bad[bad.length-5]^=1;
+await assert.rejects(verifyTrial(ticket,new File([bad],ticket.name)));
+await assert.rejects(verifyTrial(ticket,new File([bytes],'wrong.tkb')));
+const map=new Map();let enabled=true,visible=true,requests=0,now=today;
+const store={enabled:async()=>enabled,get:async day=>map.get(day),
+ claim:async ticket=>{if(map.has(ticket.day))return false;map.set(ticket.day,ticket);return true}};
+const trial=()=>runTrial({now:()=>now,store,visible:()=>visible,activation:()=>false,dispatch:(t,b)=>{
+ assert.equal(t.userActivation,false);assert.ok(b.length>0);requests++;
+}});
+enabled=false;assert.equal(await trial(),'inactive');
+enabled=true;visible=false;assert.equal(await trial(),'inactive');
+visible=true;assert.equal(await runTrial({now:()=>now,store,visible:()=>true,activation:()=>true,dispatch:()=>{throw Error('must not dispatch')}}),'activation-not-clear');
+assert.equal(await runTrial({now:()=>now,store,visible:()=>true,activation:()=>undefined,dispatch:()=>{throw Error('must not dispatch')}}),'activation-not-clear');
+const results=await Promise.all([trial(),trial(),trial()]);
+assert.equal(results.filter(x=>x==='download-requested-unverified').length,1);
+assert.equal(requests,1);assert.equal(await trial(),'already-attempted');
+now=tomorrow;assert.equal(await trial(),'download-requested-unverified');assert.equal(requests,2);
+now+=86400000;
+const broken=await runTrial({now:()=>now,store,visible:()=>true,activation:()=>false,dispatch:()=>{throw Error('blocked')}});
+assert.equal(broken,'dispatch-unknown');assert.equal(await trial(),'already-attempted');
+now+=86400000;
+const stoppedStore={...store,claim:async ticket=>{const claimed=await store.claim(ticket);enabled=false;return claimed}};
+assert.equal(await runTrial({now:()=>now,store:stoppedStore,visible:()=>true,dispatch:()=>{throw Error('must not dispatch')},activation:()=>false}),'claimed-no-dispatch');
+enabled=true;assert.equal(await trial(),'already-attempted');
+now+=86400000;
+await assert.rejects(runTrial({now:()=>now,store:{...store,claim:async()=>{throw Error('persistent state unavailable')}},visible:()=>true,dispatch:()=>{throw Error('must not dispatch')},activation:()=>false}),/persistent state unavailable/);
+console.log('PASS: JST rollover, synthetic-only name, nonextractable key, SHA-256/decryption, tampering, wrong name, inactive, hidden, concurrent one/day, next day, dispatch failure no retry, stop after claim, storage failure');
